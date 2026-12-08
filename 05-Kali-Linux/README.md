@@ -74,6 +74,18 @@ HTTP devolvió `200 OK`; SMB y RDP no completaron conexión. El firewall registr
 
 La política ID 3 autoriza únicamente PING y SSH desde Kali WAN hacia Ubuntu SOC. Su finalidad es reproducir tráfico que el perímetro ha permitido, para observar detección y respuesta en capas posteriores. La prueba de reconocimiento WAN se distingue del reconocimiento LAN histórico; no se supone que los paquetes SMB, DNS o HTTP de los ensayos históricos atraviesen la política ID 3 actual.
 
+Las capturas de FortiGate confirman esa diferencia entre lo permitido y lo denegado:
+
+- En `18-FortiGate-WAN-LAN-Ping-y-Scan-Denegado.png`, PING hacia `10.10.0.20` aparece aceptado por la política 3, mientras que los intentos TCP a otros puertos aparecen como `Implicit Deny`.
+- En `19-FortiGate-WAN-LAN-SSH-y-Ping-Aceptados.png`, los registros muestran PING y SSH aceptados por `WAN-TO-LAN-LAB (3)`.
+
+Esto demuestra el comportamiento de la política durante las pruebas observadas; no significa que Kali haya obtenido acceso administrativo ni que todos los servicios de Ubuntu estén expuestos.
+
+![Prueba desde Kali: PING permitido y otros puertos TCP denegados](../07-Evidencias/18-FortiGate-WAN-LAN-Ping-y-Scan-Denegado.png)
+
+![Registros de PING y SSH aceptados por la política de laboratorio](../07-Evidencias/19-FortiGate-WAN-LAN-SSH-y-Ping-Aceptados.png)
+
+
 No se afirma que se haya vulnerado FortiGate, obtenido acceso administrativo a Ubuntu ni completado una intrusión real. Los resultados IDS/IPS y respuesta activa se documentan en [Ubuntu SOC](../03-Ubuntu-SOC/README.md).
 
 ## 5. Uso responsable
