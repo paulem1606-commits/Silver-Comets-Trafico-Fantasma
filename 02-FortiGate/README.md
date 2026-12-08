@@ -1,274 +1,194 @@
+# FortiGate — firewall perimetral y segmentación
 
-<div align="center">
+**Responsable:** Luis Menacho  
+**Equipo:** Silver Comets — Reto 3, «Tráfico Fantasma»  
+**Plataforma documentada:** FortiGate-VM64, FortiOS 7.4.12 build 2902  
+**Nombre del equipo:** `FGT-LUIS`
 
-# ☄️ SILVER COMETS
+## 1. Alcance dentro del proyecto
 
-### RETO 3 — TRÁFICO FANTASMA
+FortiGate cumple tres funciones en este laboratorio:
 
-**Atlántico Logistics | Colón, Panamá**
+1. Separar las redes WAN, LAN y DMZ.
+2. Aplicar reglas explícitas para permitir únicamente los flujos de prueba seleccionados.
+3. Registrar tráfico permitido y denegado, y enviar eventos por Syslog al SOC para su análisis en Wazuh.
 
-![Wazuh](https://img.shields.io/badge/Wazuh-4.14.8-005571?style=for-the-badge)
-![Suricata](https://img.shields.io/badge/Suricata-7.0.3-EF7B00?style=for-the-badge)
-![FortiGate](https://img.shields.io/badge/FortiGate-7.4.12-D71920?style=for-the-badge)
-![Docker](https://img.shields.io/badge/Docker-29.1.3-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04_LTS-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+La detección de red IDS/IPS corresponde a **Suricata en Ubuntu SOC**. En esta implementación no se está presentando FortiGate como un IPS con inspección profunda ni como un WAF.
 
-**PROYECTO FINAL DE CIBERSEGURIDAD**
+**WAF/ModSecurity no forma parte del escenario final.** El servicio publicado en la DMZ es IIS en Windows Server 2022 y el control de acceso HTTP lo realiza la política del firewall. No debe afirmarse que ese HTTP está protegido por ModSecurity o por un reverse proxy WAF.
 
-Instituto Técnico Superior Especializado (ITSE)  
-Escuela de Innovación Digital  
-2026
+## 2. Topología y direccionamiento real
 
-</div>
+| Interfaz FortiGate | Red VMware | Dirección/interfaz | Función |
+|---|---|---|---|
+| `port1` — WAN | VMnet8 (NAT) | `192.168.158.130/24` observada; asignación DHCP | Red externa simulada / Kali |
+| `port2` — LAN-INTERNA | VMnet2 (Bridged) | `10.10.0.1/24` | Red interna y SOC |
+| `port3` — DMZ-ATLANTICO | VMnet3 (Host-only) | `172.16.10.1/24` | Segmento aislado para el servidor web |
 
----
+| Equipo | Dirección observada | Ubicación |
+|---|---:|---|
+| Kali Linux | `192.168.158.128` | WAN / VMnet8 |
+| FortiGate WAN | `192.168.158.130` | `port1` |
+| FortiGate LAN | `10.10.0.1` | `port2` |
+| Ubuntu SOC (Wazuh/Suricata) | `10.10.0.20` | LAN |
+| FortiGate DMZ | `172.16.10.1` | `port3` |
+| Windows Server 2022 + IIS | `172.16.10.10` | DMZ |
 
-## 📌 Sobre el proyecto
+La WAN obtiene su dirección por DHCP de VMware; `192.168.158.130` es la dirección registrada en las evidencias, no una dirección que deba suponerse idéntica en cualquier equipo anfitrión. La ruta por defecto observada es `0.0.0.0/0` vía `192.168.158.2` por `port1`.
 
-Silver Comets es un laboratorio académico de ciberseguridad desarrollado para responder al escenario de Tráfico Fantasma en la empresa ficticia Atlántico Logistics, ubicada en Colón, Panamá.
+**Diferencia respecto al direccionamiento de referencia:** el enunciado de clase muestra una LAN `10.10.10.0/24`, mientras que el laboratorio realmente implementado y probado utiliza `10.10.0.0/24`. Para reproducir este repositorio se deben utilizar las direcciones reales de la tabla anterior y no mezclar ambas redes.
 
-El proyecto integra diferentes mecanismos de seguridad para detectar, analizar y responder ante actividades sospechosas, incluyendo reconocimiento de red, intentos de movimiento lateral y comunicaciones de comando y control (C2).
+## 3. Interfaces y servicios de red
 
-Este repositorio reúne configuraciones, códigos, scripts ejecutables, documentación y evidencias que permiten comprender y reproducir nuestra implementación.
+- **WAN (`port1`):** DHCP; dirección observada `192.168.158.130/24`. En el laboratorio se habilitaron PING, HTTPS y SSH para administración/pruebas. No se recomienda exponer la administración del firewall en una WAN de producción.
+- **LAN (`port2`):** `10.10.0.1/24`. DHCP observado en el rango `10.10.0.100–10.10.0.200`, gateway `10.10.0.1`, DNS `1.1.1.1` y `8.8.8.8`.
+- **DMZ (`port3`):** `172.16.10.1/24`. El servidor Windows utiliza `172.16.10.10/24` y gateway `172.16.10.1`.
 
-## 🎯 Objetivos
+La tabla de rutas capturada contiene:
 
-- Implementar Suricata IDS con reglas ET Open.
-- Desarrollar firmas personalizadas de detección.
-- Centralizar eventos mediante Wazuh.
-- Correlacionar registros de FortiGate y Suricata.
-- Implementar mecanismos de respuesta automática.
-- Analizar tráfico mediante capturas PCAP.
-- Validar mecanismos de prevención IPS.
-- Implementar segmentación mediante una DMZ.
+- `0.0.0.0/0` vía `192.168.158.2`, `port1`.
+- `10.10.0.0/24` directamente conectada a `port2`.
+- `172.16.10.0/24` directamente conectada a `port3`.
+- `192.168.158.0/24` directamente conectada a `port1`.
 
----
+## 4. Políticas de firewall documentadas
 
-## 🌐 Arquitectura del laboratorio
+Las políticas que aparecen en la evidencia del laboratorio son:
 
-```mermaid
-flowchart TD
-    K["Kali Linux<br/>192.168.158.128"]
-    W["WAN - VMnet8"]
-    F["FortiGate 7.4.12<br/>192.168.158.130"]
-    L["LAN - VMnet2<br/>10.10.0.0/24"]
-    D["DMZ - VMnet3<br/>172.16.10.0/24"]
-    U["Ubuntu SOC<br/>10.10.0.20"]
-    WS["Windows Server 2022<br/>172.16.10.10"]
-    S["Suricata IDS"]
-    SI["Wazuh SIEM"]
-    AR["Active Response"]
-    IPS["Suricata IPS / NFQUEUE"]
-    IIS["Servidor web IIS"]
+| ID | Nombre | Origen → destino | Servicio | Acción | NAT | Propósito |
+|---:|---|---|---|---|---|---|
+| 1 | `WAN-TO-DMZ-HTTP` | `KALI-WAN` (`192.168.158.128`) → `DMZ-WEB-SERVER` (`172.16.10.10`) | HTTP | ACCEPT | Deshabilitado | Permitir la prueba web desde Kali hacia IIS |
+| 2 | `LAN-TO-WAN-` | LAN (`port2`) → WAN (`port1`), origen/destino `all` | ALL | ACCEPT | Habilitado | Permitir salida de la LAN a través del FortiGate |
+| 3 | `WAN-TO-LAN-LAB` | `KALI-WAN` (`192.168.158.128`) → `UBUNTU-SOC` (`10.10.0.20`) | PING, SSH | ACCEPT | Deshabilitado | Excepción controlada para pruebas desde Kali hacia el SOC |
 
-    K --> W --> F
-    F --> L --> U
-    F --> D --> WS
-    U --- S
-    U --- SI
-    U --- IPS
-    S -->|EVE JSON| SI
-    F -.->|Syslog UDP 514| SI
-    SI --> AR
-    WS --> IIS
+Las políticas registran tráfico (`logtraffic all`). En las capturas, la inspección SSL aparece como `no-inspection`; no se deben atribuir a estas reglas perfiles UTM, WAF o inspección profunda que no están demostrados.
 
-    classDef firewall fill:#7f1d1d,color:#fff,stroke:#ef4444
-    classDef soc fill:#172554,color:#fff,stroke:#60a5fa
-    classDef dmz fill:#064e3b,color:#fff,stroke:#34d399
-    classDef wan fill:#334155,color:#fff,stroke:#94a3b8
+### La excepción WAN → LAN del laboratorio
 
-    class F firewall
-    class U,S,SI,AR,IPS,L soc
-    class D,WS,IIS dmz
-    class K,W wan
+`WAN-TO-LAN-LAB` **no es una regla abierta a cualquier origen ni a cualquier destino**: limita el origen al objeto `KALI-WAN`, el destino a `UBUNTU-SOC` y los servicios a PING y SSH. Se habilitó deliberadamente para que Kali pudiera realizar determinadas pruebas controladas contra Ubuntu.
+
+Es una excepción de laboratorio, no una política que se deba dejar automáticamente en producción. Fuera de la demostración debe deshabilitarse o retirarse si ya no se necesita.
+
+### Cómo se aplica el aislamiento de la DMZ
+
+En la lista de políticas no aparece una regla que permita a `172.16.10.10` iniciar conexiones hacia la LAN ni una regla de salida DMZ → WAN. Los flujos no contemplados quedan sujetos al **Implicit Deny** del FortiGate.
+
+Por eso, la DMZ tiene una ruta de red disponible a través del firewall, pero eso **no significa que tenga permiso para salir**: el enrutamiento y la autorización de tráfico son cosas distintas. Las pruebas registradas muestran denegaciones para intentos DMZ → LAN y para intentos de salida seleccionados desde la DMZ.
+
+## 5. Integración de registros con Wazuh
+
+FortiGate envía registros al SOC:
+
+| Parámetro | Valor observado |
+|---|---|
+| Estado | Habilitado |
+| Servidor Syslog | `10.10.0.20` (Ubuntu SOC) |
+| Protocolo | UDP |
+| Puerto | `514` |
+| IP de origen | `10.10.0.1` |
+| Facility | `local7` |
+| Formato | `default` |
+
+Configuración de referencia observada en la CLI:
+
+```text
+config log syslogd setting
+    set status enable
+    set server "10.10.0.20"
+    set mode udp
+    set port 514
+    set facility local7
+    set source-ip "10.10.0.1"
+    set format default
+end
 ```
 
-### Direccionamiento IP
+La prueba de conectividad desde el FortiGate hacia Ubuntu utilizó:
 
-| Equipo | Interfaz | Dirección IP |
-|---|---|---|
-| Kali Linux | WAN | 192.168.158.128 |
-| FortiGate | port1 - WAN | 192.168.158.130 |
-| FortiGate | port2 - LAN | 10.10.0.1 |
-| FortiGate | port3 - DMZ | 172.16.10.1 |
-| Ubuntu SOC | ens33 | 10.10.0.20 |
-| Windows Server | DMZ | 172.16.10.10 |
+```text
+execute ping-options source 10.10.0.1
+execute ping 10.10.0.20
+```
 
----
+La memoria de trabajo registra 5/5 respuestas y recepción de Syslog UDP/514 en Ubuntu. El proyecto utiliza Wazuh para centralizar y correlacionar estos eventos con los de Suricata. La configuración de los decoders/reglas de Wazuh se documenta en `03-Ubuntu-SOC/`.
 
-## 📊 Resultados obtenidos
+## 6. Sincronización horaria
 
-| Indicador | Resultado |
-|---|---:|
-| Firmas personalizadas IDS | 6 |
-| Firma personalizada IPS | 1 |
-| Paquetes analizados mediante PCAP | 4,724 |
-| Alertas de firmas propias en comparación PCAP | 17 |
-| Alertas de denegación FortiGate en la prueba WAN | 40 |
-| Sesiones FortiGate y Suricata correlacionadas | 2 |
-| Detección a bloqueo en una prueba WAN | 0.577 segundos |
-| Paquetes bloqueados registrados por IPS | 15 |
-| Denegaciones DMZ hacia LAN en la prueba final | 10 |
-| Scripts preparados para el repositorio | 8 |
+La sincronización NTP es necesaria para correlacionar los eventos del firewall, Suricata y Wazuh. En la transcripción de consola se observó `synchronized: yes` mediante:
 
-Los resultados corresponden a pruebas realizadas en nuestro laboratorio académico. El tiempo de 0.577 segundos corresponde a una medición específica, no a un promedio general.
+```text
+diagnose sys ntp status
+```
 
-## 🛡️ Capas de defensa
+Antes de repetir las pruebas, verificar la hora del FortiGate y de Ubuntu/Windows. No comparar cronologías si los relojes de los equipos no están sincronizados.
 
-| Componente | Función |
-|---|---|
-| FortiGate | Firewall perimetral y segmentación |
-| Suricata IDS | Detección de tráfico sospechoso |
-| Wazuh | Centralización y análisis de eventos |
-| Active Response | Bloqueo automático temporal |
-| Suricata IPS | Prevención inline de tráfico seleccionado |
-| FortiView | Visualización del tráfico |
-| Wireshark | Análisis de paquetes y evidencias |
+## 7. Pruebas realizadas y resultados
 
-## 🔍 Firmas personalizadas
+| Prueba | Origen | Destino | Resultado observado | Qué demuestra |
+|---|---|---|---|---|
+| HTTP a IIS | Kali `192.168.158.128` | `172.16.10.10:80` | HTTP `200 OK`; FortiGate ACCEPT por `WAN-TO-DMZ-HTTP` | Solo se publicó el servicio web probado |
+| SMB | Kali | `172.16.10.10:445` | Timeout / Deny — Implicit Deny | SMB no quedó permitido desde WAN |
+| RDP | Kali | `172.16.10.10:3389` | Timeout / Deny — Implicit Deny | RDP no quedó permitido desde WAN |
+| Salida DMZ hacia WAN | Windows `172.16.10.10` | Destinos externos de prueba | Intentos seleccionados fallidos; logs Implicit Deny | No existe una política de salida DMZ → WAN para esos flujos |
+| DMZ hacia LAN | Windows `172.16.10.10` | Ubuntu `10.10.0.20`, ICMP y TCP/22 | Ping y conexión TCP fallidos; 10 eventos Deny / Implicit Deny registrados el 07-DIC | La DMZ no pudo iniciar esos flujos hacia el SOC |
 
-| SID | Detección | MITRE ATT&CK |
-|---|---|---|
-| 1000101 | Nmap Scan | T1046 |
-| 1000102 | SMB Attempt | T1021.002 |
-| 1000103 | DNS C2 | T1071.004 |
-| 1000104 | User Agent | T1071.001 |
-| 1000105 | HTTP Beacon | T1071.001 |
-| 1000106 | WAN SSH Recon | T1046 |
-| 1000190 | IPS ICMP Blocked | Prueba de prevención |
+### Comandos de comprobación utilizados
 
-Las firmas de reconocimiento y SMB iniciales corresponden al escenario LAN histórico. La prueba WAN utiliza el direccionamiento de la arquitectura final.
+**En Windows Server (PowerShell):**
 
----
+```powershell
+ipconfig
+Get-Service W3SVC
+Invoke-WebRequest -Uri http://172.16.10.10 -UseBasicParsing | Select-Object StatusCode, StatusDescription
+ping 10.10.0.20
+Test-NetConnection 10.10.0.20 -Port 22
+```
 
-## 📁 Estructura del repositorio
+La comprobación local de IIS devolvió `200 OK`. Las pruebas desde Windows hacia Ubuntu fallaron y quedaron reflejadas como denegaciones en el FortiGate.
 
-| Directorio | Contenido |
-|---|---|
-| [01-Infraestructura](./01-Infraestructura/) | Topología, redes y direccionamiento |
-| [02-FortiGate](./02-FortiGate/) | Firewall, políticas, DMZ y Syslog |
-| [03-Ubuntu-SOC](./03-Ubuntu-SOC/) | Wazuh, Suricata, Docker e instaladores |
-| [04-Windows-Server](./04-Windows-Server/) | Windows Server y servicios |
-| [05-Kali-Linux](./05-Kali-Linux/) | Configuración y pruebas autorizadas |
-| [06-Pruebas-y-Validacion](./06-Pruebas-y-Validacion/) | Menú de sustentación |
-| [07-Evidencias](./07-Evidencias/) | Resultados y evidencias |
-| [08-Documentacion](./08-Documentacion/) | Manuales e informe final |
-
----
-
-## ⚙️ Reproducir el laboratorio
-
-### Requisitos
-
-- VMware Workstation o entorno equivalente.
-- Ubuntu 24.04 LTS.
-- 4 núcleos de CPU como mínimo para el SOC.
-- 8 GB de RAM como referencia mínima para Wazuh.
-- 50 GB de almacenamiento como mínimo.
-- Docker y Docker Compose.
-- Python 3.
-- Acceso a Internet para descargar dependencias.
-- Imágenes y licencias obtenidas de fuentes oficiales.
-
-### Descargar el repositorio
+**En Kali (terminal):**
 
 ```bash
-git clone https://github.com/paulem1606-commits/Silver-Comets-Trafico-Fantasma.git
-
-cd Silver-Comets-Trafico-Fantasma
+curl -i http://172.16.10.10/
+nc -vz -w 3 172.16.10.10 445
+nc -vz -w 3 172.16.10.10 3389
 ```
 
-Si el repositorio permanece privado, se necesita autorización de acceso.
+HTTP respondió; SMB y RDP no completaron conexión. Las capturas de Kali y Forward Traffic permiten contrastar el resultado del cliente con la decisión del firewall.
 
-### Comprobar requisitos
+## 8. Dónde consultar la evidencia en la interfaz web
 
-```bash
-bash 03-Ubuntu-SOC/scripts/01-requisitos.sh
+- **Network → Interfaces:** comprobar `port1`, `port2` y `port3`.
+- **Network → Static Routes:** comprobar la ruta por defecto y redes conectadas.
+- **Policy & Objects → Firewall Policy:** revisar las tres políticas y el orden.
+- **Log & Report → Forward Traffic:** filtrar por origen/destino y observar `Accept`, `Deny` y `Policy ID`.
+- **Dashboard → FortiView:** consultar fuentes, destinos, amenazas y políticas observadas.
+
+Las capturas seleccionadas y su explicación están en [`07-Evidencias/FortiGate/`](../07-Evidencias/FortiGate/README.md).
+
+## 9. Comandos CLI de consulta
+
+Estos comandos son de lectura y sirven para comprobar el estado; no modifican la configuración:
+
+```text
+get system status
+get system interface physical
+get router info routing-table all
+show firewall policy
+show log syslogd setting
+diagnose sys ntp status
 ```
 
-### Consultar el menú de demostración
+## 10. Límites y decisiones de seguridad
 
-```bash
-bash 03-Ubuntu-SOC/scripts/07-demo.sh
-```
-
-### Instaladores disponibles
-
-| Script | Función |
-|---|---|
-| 01-requisitos.sh | Verificación de requisitos |
-| 02-instalar-wazuh.sh | Preparación del despliegue Wazuh |
-| 03-instalar-suricata.sh | Instalación de Suricata IDS |
-| 04-integraciones.sh | Preparación de integraciones |
-| 05-configurar-ips.sh | Preparación del IPS |
-| 06-validar.sh | Consulta del estado del SOC |
-| 07-demo.sh | Menú de demostración |
-| 08-control-ips.sh | Activación y restauración de la prueba IPS |
-
-> [!IMPORTANT]
-> Consultar el manual de instalación antes de ejecutar los instaladores. Utilizar exclusivamente una máquina virtual nueva y un laboratorio autorizado.
-
-### 📖 Documentación
-
-- [Manual de instalación Ubuntu](./08-Documentacion/manuales/Instalacion-Ubuntu.md)
-- [Documentación Ubuntu SOC](./03-Ubuntu-SOC/README.md)
-- [Infraestructura de red](./01-Infraestructura/README.md)
-- [Configuración FortiGate](./02-FortiGate/README.md)
-- [Evidencias del proyecto](./07-Evidencias/)
+- **No WAF/ModSecurity:** no forma parte del escenario final. No presentar IIS como protegido por un WAF.
+- **No atribuir IPS a FortiGate:** la prevención inline demostrada en el proyecto corresponde a Suricata/NFQUEUE sobre el tráfico seleccionado hacia Ubuntu SOC.
+- **LAN → WAN es amplia:** la política observada usa `all` → `all`, servicio `ALL` y NAT. Es una simplificación del laboratorio; en producción se aplicaría mínimo privilegio por origen, destino, servicio y necesidad.
+- **WAN → LAN es una excepción de pruebas:** limitarla a Kali, Ubuntu y los servicios estrictamente necesarios; retirarla al terminar la práctica.
+- **Administración por WAN:** HTTPS/SSH aparecen habilitados en la interfaz WAN de laboratorio. En producción, la administración debe limitarse a una red/interfaz de gestión o a orígenes administrativos autorizados.
+- **La DMZ no está aislada por magia:** la separación se consigue con una interfaz/subred independiente y políticas del firewall. Aquí los flujos no permitidos se registran como `Implicit Deny`.
+- **No incluir respaldos íntegros de FortiGate en el repositorio público:** pueden contener contraseñas cifradas, identificadores, datos de red y objetos históricos. Los respaldos de trabajo de diciembre incluyen objetos WAF antiguos y direcciones heredadas; no representan por sí solos la configuración final demostrada. Si se necesita compartir una configuración, generar una copia saneada y revisarla antes de publicarla.
 
 ---
 
-## 🏆 Alcance de excelencia
-
-- Suricata IPS mediante NFQUEUE.
-- Segmentación de red mediante DMZ.
-- Dashboard de tráfico mediante FortiView.
-
-La prueba IPS se limita al tráfico ICMP seleccionado hacia Ubuntu SOC. No representa una implementación inline de toda la red.
-
-## 📋 Estado del proyecto
-
-- [x] Implementación del laboratorio original.
-- [x] Integración FortiGate, Wazuh y Suricata.
-- [x] Reglas personalizadas.
-- [x] Respuesta automática.
-- [x] Pruebas IPS.
-- [x] Segmentación DMZ.
-- [x] Scripts de Ubuntu preparados.
-- [x] Validación sintáctica de los scripts.
-- [x] Repositorio inicial.
-- [x] Documentación y evidencias de FortiGate incorporadas.
-- [ ] Incorporación completa de las secciones del equipo.
-- [ ] Incorporación de todas las evidencias.
-- [ ] Validación integral del despliegue en una VM nueva.
-
-## 🔐 Uso responsable
-
-Este proyecto fue desarrollado exclusivamente con fines educativos y dentro de un entorno controlado.
-
-No se distribuyen contraseñas, claves privadas, licencias ni certificados originales.
-
-Cada usuario debe generar sus propias credenciales y adaptar las configuraciones a su entorno.
-
-## 📚 Referencias oficiales
-
-- [Wazuh](https://documentation.wazuh.com/)
-- [Suricata](https://docs.suricata.io/)
-- [Fortinet](https://docs.fortinet.com/)
-- [Docker](https://docs.docker.com/)
-- [MITRE ATT&CK](https://attack.mitre.org/)
-- [Wireshark](https://www.wireshark.org/)
-
----
-
-<div align="center">
-
-### ☄️ SILVER COMETS
-
-**Detectar · Analizar · Proteger · Responder**
-
-Proyecto Final de Ciberseguridad  
-ITSE — Panamá, 2026
-
-</div>
+**Conclusión:** FortiGate segmenta el laboratorio en WAN, LAN y DMZ, permite HTTP desde Kali al IIS de la DMZ y registra como `Implicit Deny` los intentos no autorizados de acceso a otros servicios y segmentos. Sus registros se remiten al SOC para correlación con Wazuh y Suricata.
