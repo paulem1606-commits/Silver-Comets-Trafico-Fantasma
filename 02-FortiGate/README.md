@@ -69,11 +69,28 @@ Las políticas registran tráfico (`logtraffic all`). En las capturas, la inspec
 
 Es una excepción de laboratorio, no una política que se deba dejar automáticamente en producción. Fuera de la demostración debe deshabilitarse o retirarse si ya no se necesita.
 
+Las capturas de Forward Traffic permiten comprobar el alcance real de esta excepción:
+
+- `18-FortiGate-WAN-LAN-Ping-y-Scan-Denegado.png`: desde Kali se observa PING aceptado por `WAN-TO-LAN-LAB (3)`, mientras que varios intentos TCP hacia Ubuntu quedan en `Implicit Deny`.
+- `19-FortiGate-WAN-LAN-SSH-y-Ping-Aceptados.png`: muestra sesiones PING y SSH aceptadas por la política 3 desde Kali hacia Ubuntu.
+
+Estas pruebas no representan una regla WAN → LAN abierta: muestran la excepción específica y los demás puertos sujetos a la denegación implícita.
+
+![PING permitido y otros intentos TCP denegados hacia Ubuntu](../07-Evidencias/18-FortiGate-WAN-LAN-Ping-y-Scan-Denegado.png)
+
+![PING y SSH permitidos por WAN-TO-LAN-LAB](../07-Evidencias/19-FortiGate-WAN-LAN-SSH-y-Ping-Aceptados.png)
+
+
 ### Cómo se aplica el aislamiento de la DMZ
 
 En la lista de políticas no aparece una regla que permita a `172.16.10.10` iniciar conexiones hacia la LAN ni una regla de salida DMZ → WAN. Los flujos no contemplados quedan sujetos al **Implicit Deny** del FortiGate.
 
 Por eso, la DMZ tiene una ruta de red disponible a través del firewall, pero eso **no significa que tenga permiso para salir**: el enrutamiento y la autorización de tráfico son cosas distintas. Las pruebas registradas muestran denegaciones para intentos DMZ → LAN y para intentos de salida seleccionados desde la DMZ.
+
+La captura `20-DMZ-Egreso-Implicit-Deny.png` complementa la prueba desde Windows: registra intentos originados en `172.16.10.10` hacia destinos externos y servicios como DNS/PING, con resultado `Deny` bajo `Implicit Deny`. Algunos registros muestran la etiqueta de aplicación `SVC-WAZUH-AGENT`; esa etiqueta no demuestra por sí sola que exista un agente Windows integrado al SOC actual ni que se haya establecido una conexión.
+
+![Intentos de salida desde la DMZ denegados por FortiGate](../07-Evidencias/20-DMZ-Egreso-Implicit-Deny.png)
+
 
 ## 5. Integración de registros con Wazuh
 
