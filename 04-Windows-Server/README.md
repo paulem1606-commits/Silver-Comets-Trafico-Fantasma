@@ -70,6 +70,11 @@ Test-NetConnection 10.10.0.20 -Port 22
 
 Resultado: 100 % de pérdida ICMP y `TcpTestSucceeded: False`. Los registros de FortiGate confirman `Implicit Deny`, no simplemente un timeout sin explicación. Consultar el [índice de evidencias](../07-Evidencias/) y los archivos DMZ-a-LAN.
 
+Para la salida desde la DMZ, la evidencia `20-DMZ-Egreso-Implicit-Deny.png` muestra registros del FortiGate cuyo origen es `172.16.10.10` y cuyo resultado es `Deny / Implicit Deny` para intentos seleccionados hacia destinos externos, incluidos DNS y PING. La etiqueta `SVC-WAZUH-AGENT` aparece en algunos registros, pero la captura no permite identificar qué proceso la originó ni confirma que ese agente esté integrado con el SOC de este proyecto.
+
+![Registros de intentos de salida DMZ denegados](../07-Evidencias/20-DMZ-Egreso-Implicit-Deny.png)
+
+
 ## 4. Controles y limitaciones
 
 - Se mantuvo el firewall local de Windows habilitado; no se documenta un hardening integral ni una auditoría de cumplimiento.
