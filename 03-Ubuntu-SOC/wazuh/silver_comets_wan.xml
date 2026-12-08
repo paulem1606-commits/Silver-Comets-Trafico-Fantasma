@@ -1,0 +1,9 @@
+<group name="silver_comets,suricata,">
+  <rule id="100112" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.signature_id">^1000106$</field>
+    <field name="src_ip" type="pcre2">^192\.168\.158\.128$</field>
+    <field name="dest_ip" type="pcre2">^10\.10\.0\.20$</field>
+    <description>SILVER COMETS - WAN SSH RECON - Active Response</description>
+  </rule>
+</group>

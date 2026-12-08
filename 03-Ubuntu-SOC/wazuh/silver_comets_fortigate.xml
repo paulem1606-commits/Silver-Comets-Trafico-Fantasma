@@ -1,0 +1,7 @@
+<group name="silver_comets,fortigate,">
+  <rule id="100111" level="5">
+    <if_sid>81618</if_sid>
+    <match type="pcre2">\bsrcip=192\.168\.158\.128\s.*\bdstip=10\.10\.0\.20\s.*\baction="deny"\s+policyid=0\b</match>
+    <description>SILVER COMETS - FortiGate - Traffic Denied</description>
+  </rule>
+</group>

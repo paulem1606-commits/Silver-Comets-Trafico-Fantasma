@@ -1,0 +1,1 @@
+drop icmp 192.168.158.128 any -> 10.10.0.20 any (msg:"SILVER COMETS IPS - ICMP BLOCKED"; itype:8; sid:1000190; rev:1;)

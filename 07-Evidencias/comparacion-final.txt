@@ -1,0 +1,12 @@
+
+===== SILVER COMETS - COMPARACION =====
+REGLA                     CON      SIN
+----------------------------------------
+NMAP SCAN                  13        0
+SMB ATTEMPT                 1        0
+DNS C2                      2        0
+USER AGENT                  1        0
+HTTP BEACON                 0        0
+----------------------------------------
+PCAP analizado en ambos escenarios.
+Proteccion real no modificada.

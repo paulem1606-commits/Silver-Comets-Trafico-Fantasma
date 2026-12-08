@@ -1,0 +1,12 @@
+alert icmp any any -> $HOME_NET any (msg:"Intento de escaneo ICMP detectado"; sid:1000001; rev:1;)
+alert tcp 10.10.0.101 any -> 10.10.0.0/24 any (msg:"SILVER COMETS NMAP SCAN"; flags:S; detection_filter:track by_src,count 5,seconds 10; metadata:mitre_technique_id T1046; sid:1000101; rev:2;)
+
+alert tcp 10.10.0.101 any -> 10.10.0.100 445 (msg:"SILVER COMETS SMB ATTEMPT"; metadata:mitre_technique_id T1021.002; sid:1000102; rev:2;)
+
+alert dns any any -> any 53 (msg:"SILVER COMETS DNS C2"; dns.query; content:"c2-atlantico.test"; nocase; metadata:mitre_technique_id T1071.004; sid:1000103; rev:2;)
+
+alert http any any -> any any (msg:"SILVER COMETS USER AGENT"; http.user_agent; content:"SilverComets-C2-Lab"; nocase; metadata:mitre_technique_id T1071.001; sid:1000104; rev:2;)
+
+alert http any any -> any any (msg:"SILVER COMETS HTTP BEACON"; flow:established,to_server; http.uri; content:"/silver-beacon"; threshold:type threshold,track by_src,count 3,seconds 180; metadata:mitre_technique_id T1071.001; sid:1000105; rev:3;)
+
+alert tcp 192.168.158.128 any -> 10.10.0.20 22 (msg:"SILVER COMETS WAN SSH RECON"; flow:to_server; flags:S; threshold:type both,track by_src,count 5,seconds 10; metadata:mitre_technique_id T1046; sid:1000106; rev:3;)

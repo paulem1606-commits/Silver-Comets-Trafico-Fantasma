@@ -1,0 +1,7 @@
+<group name="silver_comets,fortigate,">
+  <rule id="100113" level="3">
+    <if_sid>81618</if_sid>
+    <match type="pcre2">\bsrcip=192\.168\.158\.128\s.*\bdstip=10\.10\.0\.20\s+dstport=22\s.*\baction="(?:start|accept|close|client-rst|server-rst|timeout)"\s+policyid=3\b</match>
+    <description>SILVER COMETS - FortiGate - WAN SSH Traffic</description>
+  </rule>
+</group>

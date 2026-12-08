@@ -1,0 +1,30 @@
+<ossec_config>
+
+  <remote>
+    <connection>syslog</connection>
+    <port>514</port>
+    <protocol>udp</protocol>
+    <allowed-ips>10.10.0.1</allowed-ips>
+  </remote>
+
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/suricata/eve.json</location>
+  </localfile>
+
+  <command>
+    <name>silver-block</name>
+    <executable>silver-block.py</executable>
+    <timeout_allowed>yes</timeout_allowed>
+  </command>
+
+  <active-response>
+    <disabled>no</disabled>
+    <command>silver-block</command>
+    <location>defined-agent</location>
+    <agent_id>REEMPLAZAR_ID_AGENTE</agent_id>
+    <rules_id>100110,100112</rules_id>
+    <timeout>60</timeout>
+  </active-response>
+
+</ossec_config>
