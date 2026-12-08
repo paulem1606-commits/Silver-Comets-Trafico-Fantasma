@@ -1,50 +1,39 @@
-
 # Evidencias del laboratorio — Silver Comets
 
-Esta sección reúne los resultados obtenidos durante
-la implementación y validación del proyecto Tráfico Fantasma.
+Esta sección reúne las capturas y resultados de las pruebas del proyecto Tráfico Fantasma.
 
-## Resultados de las pruebas
+## Índice de capturas
 
-| Prueba | Resultado |
+Consultar el [Índice de capturas](./INDICE-CAPTURAS.md), que describe qué demuestra cada imagen, la etapa del laboratorio y las limitaciones de interpretación.
+
+Todas las imágenes están almacenadas directamente en esta carpeta. No es necesario crear subcarpetas para incorporarlas a GitHub.
+
+## Resultados documentados
+
+| Prueba | Resultado documentado |
 |---|---|
-| Integración FortiGate y Wazuh | Exitosa |
-| Integración Suricata y Wazuh | Exitosa |
+| Integración FortiGate y Wazuh | Eventos de FortiGate visibles en Wazuh |
+| Integración Suricata y Wazuh | Alertas de Suricata y eventos de FortiGate visibles en Wazuh |
 | Firmas IDS personalizadas | 6 firmas |
-| Correlación de eventos | 2 sesiones correlacionadas |
-| Active Response | Bloqueo temporal y recuperación |
-| Análisis PCAP | 4724 paquetes |
-| Comparación de firmas IDS | 17 alertas |
-| Suricata IPS | 15 bloqueos registrados |
-| Segmentación DMZ | ICMP y SSH denegados |
-| FortiView | Visualización de tráfico |
-| Scripts del repositorio | 8 validados sintácticamente |
-
-## Organización de las evidencias
-
-1. Infraestructura.
-2. Suricata IDS.
-3. Wazuh.
-4. Active Response.
-5. Análisis PCAP.
-6. Suricata IPS.
-7. FortiGate y DMZ.
-8. Demostración del proyecto.
+| Active Response | Bloqueo temporal y recuperación documentados |
+| Análisis PCAP | 4,724 paquetes en la captura de comparación |
+| Comparación de firmas IDS | 17 alertas en la comparación documentada |
+| Suricata IPS | 15 acciones `blocked` registradas en la prueba ICMP seleccionada |
+| Segmentación DMZ | Intentos DMZ → LAN denegados por FortiGate |
+| WAN → LAN de laboratorio | PING y SSH seleccionados permitidos; otros intentos TCP denegados |
+| DMZ → WAN | Intentos seleccionados registrados como `Implicit Deny` |
+| FortiView | Fuentes, destinos, amenazas y políticas visualizados |
 
 ## Comparación de reglas
 
 Consultar [comparacion-final.txt](./comparacion-final.txt).
 
-## Consideraciones
+## Alcance y cautelas
 
-Las pruebas fueron realizadas dentro de un laboratorio
-académico autorizado.
-
-El IPS fue validado para tráfico ICMP seleccionado hacia
-Ubuntu SOC, mediante NFQUEUE.
-
-La instalación integral en una máquina virtual nueva
-permanece pendiente de validación.
-
-Las capturas serán incorporadas progresivamente
-por los integrantes de Silver Comets.
+- Las pruebas se realizaron dentro de un laboratorio académico autorizado.
+- El IPS se validó para tráfico ICMP seleccionado hacia Ubuntu SOC mediante NFQUEUE; no representa IPS inline para toda la red.
+- `WAN-TO-LAN-LAB` es una excepción de laboratorio limitada a Kali, Ubuntu SOC y PING/SSH; no es una política WAN → LAN abierta.
+- Los registros de `Implicit Deny` muestran intentos denegados, no conexiones completadas.
+- Las pruebas LAN históricas y WAN/DMZ final tienen direccionamientos y fechas diferentes. No deben sumarse como si fueran una única ejecución.
+- La instalación integral en una máquina virtual nueva permanece pendiente de validación.
+- Algunas capturas muestran direcciones IP privadas y nombres de aplicaciones. Mantener el repositorio privado mientras el equipo revisa qué información desea publicar.
