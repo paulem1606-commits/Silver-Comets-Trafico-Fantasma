@@ -164,7 +164,15 @@ HTTP respondió; SMB y RDP no completaron conexión. Las capturas de Kali y Forw
 - **Log & Report → Forward Traffic:** filtrar por origen/destino y observar `Accept`, `Deny` y `Policy ID`.
 - **Dashboard → FortiView:** consultar fuentes, destinos, amenazas y políticas observadas.
 
-Las capturas seleccionadas y su explicación están en [`07-Evidencias/FortiGate/`](../07-Evidencias/FortiGate/README.md).
+Las capturas están en [`07-Evidencias/`](../07-Evidencias/), junto con las evidencias del SOC.
+
+![Interfaces WAN, LAN y DMZ](../07-Evidencias/04-FortiGate-Interfaces.png)
+
+![Políticas de firewall](../07-Evidencias/05-FortiGate-Politicas.png)
+
+![Configuración Syslog](../07-Evidencias/06-FortiGate-Syslog.png)
+
+![FortiView: políticas aplicadas a la DMZ](../07-Evidencias/17-FortiView-DMZ-Policies.png)
 
 ## 9. Comandos CLI de consulta
 
