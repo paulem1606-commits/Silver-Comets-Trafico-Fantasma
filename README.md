@@ -1,4 +1,3 @@
-
 <div align="center">
 
 # ☄️ SILVER COMETS
@@ -13,6 +12,8 @@
 ![Docker](https://img.shields.io/badge/Docker-29.1.3-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04_LTS-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Windows Server](https://img.shields.io/badge/Windows_Server-2022-0078D4?style=for-the-badge)
+![VMware](https://img.shields.io/badge/VMware-Workstation-607078?style=for-the-badge)
 
 **PROYECTO FINAL DE CIBERSEGURIDAD**
 
@@ -30,7 +31,9 @@ Silver Comets es un laboratorio académico de ciberseguridad desarrollado para r
 
 El proyecto integra diferentes mecanismos de seguridad para detectar, analizar y responder ante actividades sospechosas, incluyendo reconocimiento de red, intentos de movimiento lateral y comunicaciones de comando y control (C2).
 
-Este repositorio reúne configuraciones, códigos, scripts ejecutables, documentación y evidencias que permiten comprender y reproducir nuestra implementación.
+La arquitectura combina segmentación WAN/LAN/DMZ, control de acceso por servicio, detección de intrusiones, correlación de eventos y contención automática. El repositorio reúne configuraciones, scripts, manuales de implementación y evidencias de validación.
+
+**Pregunta esencial:** ¿Cómo detectar y contener actividad maliciosa dentro de una red cuando el tráfico ya ha atravesado el firewall perimetral?
 
 ## 🎯 Objetivos
 
@@ -50,10 +53,10 @@ Este repositorio reúne configuraciones, códigos, scripts ejecutables, document
 ```mermaid
 flowchart TD
     K["Kali Linux<br/>192.168.158.128"]
-    W["WAN - VMnet8"]
+    W["WAN - VMnet8 NAT<br/>192.168.158.0/24"]
     F["FortiGate 7.4.12<br/>192.168.158.130"]
-    L["LAN - VMnet2<br/>10.10.0.0/24"]
-    D["DMZ - VMnet3<br/>172.16.10.0/24"]
+    L["LAN - VMnet2 Bridged<br/>10.10.0.0/24"]
+    D["DMZ - VMnet3 Host-only<br/>172.16.10.0/24"]
     U["Ubuntu SOC<br/>10.10.0.20"]
     WS["Windows Server 2022<br/>172.16.10.10"]
     S["Suricata IDS"]
@@ -95,6 +98,19 @@ flowchart TD
 | Ubuntu SOC | ens33 | 10.10.0.20 |
 | Windows Server | DMZ | 172.16.10.10 |
 
+### Segmentación y control de acceso
+
+| Política | Flujo | Servicios | Acción | NAT |
+|---|---|---|---|---|
+| 1 — WAN-TO-DMZ-HTTP | Kali → IIS | HTTP | ACCEPT | No |
+| 2 — LAN-TO-WAN- | LAN → WAN | ALL | ACCEPT | Sí |
+| 3 — WAN-TO-LAN-LAB | Kali → Ubuntu SOC | PING, SSH | ACCEPT | No |
+| 0 — Implicit Deny | Flujos restantes | — | DENY | — |
+
+La política WAN → LAN proporciona una excepción controlada para evaluar las capas de detección y respuesta del SOC. La DMZ admite HTTP desde Kali y restringe las conexiones nuevas hacia la LAN y la WAN. FortiGate registra el tráfico y remite eventos a Wazuh mediante Syslog UDP/514.
+
+[Configuración del firewall](./02-FortiGate/README.md) · [Infraestructura y direccionamiento](./01-Infraestructura/README.md)
+
 ---
 
 ## 📊 Resultados obtenidos
@@ -110,9 +126,25 @@ flowchart TD
 | Detección a bloqueo en una prueba WAN | 0.577 segundos |
 | Paquetes bloqueados registrados por IPS | 15 |
 | Denegaciones DMZ hacia LAN en la prueba final | 10 |
-| Scripts preparados para el repositorio | 8 |
+| Sesiones salientes DMZ bloqueadas en FortiView (6 de diciembre) | 276 |
+| Scripts de Ubuntu preparados para el repositorio | 8 |
 
-Los resultados corresponden a pruebas realizadas en nuestro laboratorio académico. El tiempo de 0.577 segundos corresponde a una medición específica, no a un promedio general.
+Los indicadores corresponden a pruebas específicas del laboratorio. El intervalo de 0.577 segundos mide la transición de detección a bloqueo en una prueba WAN. Las 276 sesiones de FortiView corresponden a conexiones bloqueadas, no a ataques confirmados.
+
+### Validación de seguridad
+
+| Prueba | Resultado | Evidencia |
+|---|---|---|
+| Kali → IIS (TCP/80) | HTTP 200 OK | [Acceso web](./07-Evidencias/10-DMZ-Web-Desde-Kali.png) |
+| Kali → DMZ (SMB/RDP) | Denegado | [Forward Traffic](./07-Evidencias/12-FortiGate-Forward-Traffic.png) |
+| DMZ → LAN (ICMP/SSH) | Denegado; 10 registros en la prueba final | [Registros del firewall](./07-Evidencias/DMZ-a-LAN-denegaciones-FortiGate.webp) |
+| DMZ → WAN | Conexiones de prueba denegadas | [FortiView](./07-Evidencias/17-FortiView-DMZ-Policies.png) |
+| Reconocimiento WAN | Detección y respuesta activa | [Bloqueo automático](./07-Evidencias/Bloqueo-automatico-WAN.webp) |
+| Prevención ICMP | Bloqueo selectivo mediante NFQUEUE | [Prueba IPS](./07-Evidencias/15-bloqueos-NFQUEUE.webp) |
+
+![Políticas de seguridad de FortiGate](./07-Evidencias/05-FortiGate-Politicas.png)
+
+**Análisis de tráfico:** la comparación sobre un mismo PCAP de 4,724 paquetes produjo 17 alertas de firmas propias frente a 0 sin esas firmas. La firma HTTP Beacon no registró coincidencias en esa captura. [Comparación de reglas](./07-Evidencias/comparacion-final.txt) · [Índice de evidencias](./07-Evidencias/INDICE-CAPTURAS.md).
 
 ## 🛡️ Capas de defensa
 
@@ -153,7 +185,7 @@ Las firmas de reconocimiento y SMB iniciales corresponden al escenario LAN hist�
 | [05-Kali-Linux](./05-Kali-Linux/) | Configuración y pruebas autorizadas |
 | [06-Pruebas-y-Validacion](./06-Pruebas-y-Validacion/) | Menú de sustentación |
 | [07-Evidencias](./07-Evidencias/) | Resultados y evidencias |
-| [08-Documentacion](./08-Documentacion/) | Manuales e informe final |
+| [08-Documentacion](./08-Documentacion/) | Manuales de implementación |
 
 ---
 
@@ -209,13 +241,36 @@ bash 03-Ubuntu-SOC/scripts/07-demo.sh
 > [!IMPORTANT]
 > Consultar el manual de instalación antes de ejecutar los instaladores. Utilizar exclusivamente una máquina virtual nueva y un laboratorio autorizado.
 
-### 📖 Documentación
+---
 
-- [Manual de instalación Ubuntu](./08-Documentacion/manuales/Instalacion-Ubuntu.md)
-- [Documentación Ubuntu SOC](./03-Ubuntu-SOC/README.md)
-- [Infraestructura de red](./01-Infraestructura/README.md)
-- [Configuración FortiGate](./02-FortiGate/)
-- [Evidencias del proyecto](./07-Evidencias/)
+## 📖 Documentación
+
+### Componentes
+
+- [Infraestructura de red y virtualización](./01-Infraestructura/README.md)
+- [FortiGate — firewall perimetral y segmentación](./02-FortiGate/README.md)
+- [Ubuntu SOC — Wazuh y Suricata](./03-Ubuntu-SOC/README.md)
+- [Windows Server — DMZ e IIS](./04-Windows-Server/README.md)
+- [Kali Linux — configuración y pruebas](./05-Kali-Linux/README.md)
+
+### Manuales de implementación
+
+| Orden | Manual |
+|---:|---|
+| 1 | [Configuración de VMware](./08-Documentacion/manuales/Configuracion-VMware.md) |
+| 2 | [Instalación de FortiGate](./08-Documentacion/manuales/Instalacion-FortiGate.md) |
+| 3 | [Instalación de Ubuntu SOC](./08-Documentacion/manuales/Instalacion-Ubuntu.md) |
+| 4 | [Instalación de Windows Server](./08-Documentacion/manuales/Instalacion-Windows-Server.md) |
+| 5 | [Configuración de Kali Linux](./08-Documentacion/manuales/Configuracion-Kali.md) |
+
+### Validación y resolución de incidencias
+
+- [Evidencias y resultados](./07-Evidencias/README.md)
+- [Índice de capturas](./07-Evidencias/INDICE-CAPTURAS.md)
+- [Menú de demostración](./06-Pruebas-y-Validacion/demo-final.sh)
+- [Caso técnico: reasignación de interfaces VMware](./02-FortiGate/Troubleshooting.md)
+
+El caso técnico documenta la pérdida de DHCP en WAN tras añadir la tercera NIC, el diagnóstico mediante direcciones MAC y slots PCI, y la recuperación mediante la normalización de los adaptadores VMXNET3. La corrección se validó sin reinstalar el firewall.
 
 ---
 
@@ -226,6 +281,10 @@ bash 03-Ubuntu-SOC/scripts/07-demo.sh
 - Dashboard de tráfico mediante FortiView.
 
 La prueba IPS se limita al tráfico ICMP seleccionado hacia Ubuntu SOC. No representa una implementación inline de toda la red.
+
+## Alcance operativo
+
+La WAN utiliza una red NAT de VMware y representa un perímetro externo simulado. La excepción WAN → LAN se limita a los servicios de prueba y no representa un acceso administrativo recomendado para producción. La detección y prevención se realizan sobre el tráfico visible y seleccionado en Ubuntu SOC. La segmentación de FortiGate, la respuesta activa y el IPS constituyen controles complementarios de defensa en profundidad.
 
 ## 📋 Estado del proyecto
 
@@ -238,8 +297,10 @@ La prueba IPS se limita al tráfico ICMP seleccionado hacia Ubuntu SOC. No repre
 - [x] Scripts de Ubuntu preparados.
 - [x] Validación sintáctica de los scripts.
 - [x] Repositorio inicial.
-- [ ] Incorporación completa de las secciones del equipo.
-- [ ] Incorporación de todas las evidencias.
+- [x] Documentación técnica de infraestructura, firewall, SOC, Windows Server y Kali.
+- [x] Manuales de implementación de los cinco componentes.
+- [x] Evidencias de segmentación, detección, respuesta y prevención.
+- [x] Caso técnico de resolución de incidencias VMware.
 - [ ] Validación integral del despliegue en una VM nueva.
 
 ## 🔐 Uso responsable
