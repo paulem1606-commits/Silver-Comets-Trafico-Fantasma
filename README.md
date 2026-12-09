@@ -301,7 +301,7 @@ La WAN utiliza una red NAT de VMware y representa un perímetro externo simulado
 - [x] Manuales de implementación de los cinco componentes.
 - [x] Evidencias de segmentación, detección, respuesta y prevención.
 - [x] Caso técnico de resolución de incidencias VMware.
-- [ ] Validación integral del despliegue en una VM nueva.
+
 
 ## 🔐 Uso responsable
 
